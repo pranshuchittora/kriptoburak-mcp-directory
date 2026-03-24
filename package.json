@@ -1,7 +1,5 @@
 {
-  "name": "mcp-directory",
-  "type": "module",
-  "version": "1.0.0",
+  "name": "mcp-servers-directory",
   "author": "khasky",
   "homepage": "https://khasky.github.io/mcp-servers-directory/",
   "repository": {
@@ -11,6 +9,8 @@
   "bugs": {
     "url": "https://github.com/khasky/mcp-servers-directory/issues"
   },
+  "type": "module",
+  "version": "1.0.0",
   "scripts": {
     "dev": "npm run build:data && astro dev",
     "build:data": "tsx scripts/build-catalog.ts",
