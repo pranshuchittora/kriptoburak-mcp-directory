@@ -1,4 +1,5 @@
 import type { McpServer } from "@/lib/schema";
+import { publicUrl } from "@/lib/public-path";
 import { categoryLabel } from "@/lib/categories";
 import { ServerIconFrame } from "./ServerIconFrame";
 import { RepoStars } from "./RepoStars";
@@ -12,7 +13,7 @@ type Props = {
 export function ServerTile({ server, onOpen, onStarsResolved }: Props) {
   return (
     <a
-      href={`/server/${server.slug}`}
+      href={publicUrl(`server/${server.slug}`)}
       aria-label={`${server.title}, View setup (opens quick preview)`}
       className="group flex h-full min-h-0 cursor-pointer flex-col rounded-xl border border-border bg-surface p-4 text-inherit no-underline shadow-tile transition-shadow duration-200 hover:shadow-tile-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       onClick={(e) => {

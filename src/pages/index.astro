@@ -5,6 +5,7 @@ import BaseLayout from "@/layouts/BaseLayout.astro";
 import { DirectoryApp } from "@/components/DirectoryApp";
 import type { McpServer } from "@/lib/schema";
 import { buildHomeJsonLd } from "@/lib/seo";
+import { publicUrl } from "@/lib/public-path";
 import { SITE_BRAND } from "@/lib/site-meta";
 
 const topPath = path.join(process.cwd(), "public/data/top.json");
@@ -34,6 +35,6 @@ const structuredData = buildHomeJsonLd({
   structuredData={structuredData}
   keywords="MCP, Model Context Protocol, MCP server, MCP servers, Cursor, Claude, VS Code, Windsurf, Cline, Continue, Zed, directory, install, npx, npm, Docker, stdio, remote MCP"
 >
-  <link slot="head" rel="prefetch" href="/data/catalog.json" />
+  <link slot="head" rel="prefetch" href={publicUrl("data/catalog.json")} />
   <DirectoryApp client:load initialTop={initialTop} />
 </BaseLayout>

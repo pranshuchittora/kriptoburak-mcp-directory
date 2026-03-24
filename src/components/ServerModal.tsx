@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { FocusTrap } from "focus-trap-react";
 import type { McpServer } from "@/lib/schema";
+import { publicUrl } from "@/lib/public-path";
 import { ServerDetailPanel } from "./ServerDetailPanel";
 
 type Props = {
@@ -58,7 +59,7 @@ export function ServerModal({ server, onClose, onStarsResolved }: Props) {
             headerActions={
               <>
                 <a
-                  href={`/server/${server.slug}`}
+                  href={publicUrl(`server/${server.slug}`)}
                   className="rounded-lg px-3 py-1.5 text-sm font-medium text-accent hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 >
                   Full page

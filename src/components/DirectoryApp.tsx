@@ -29,6 +29,7 @@ import {
 } from "@/lib/url-state";
 import { UI_CATEGORIES, categoryLabel } from "@/lib/categories";
 import { track } from "@/lib/analytics";
+import { publicUrl } from "@/lib/public-path";
 import { ServerTile } from "./ServerTile";
 import { ServerModal } from "./ServerModal";
 import { GitHubRepoStarButton } from "./GitHubRepoStarButton";
@@ -91,7 +92,9 @@ export function DirectoryApp({ initialTop }: Props) {
     let cancelled = false;
     (async () => {
       try {
-        const res = await fetch("/data/catalog.json", { cache: "force-cache" });
+        const res = await fetch(publicUrl("data/catalog.json"), {
+          cache: "force-cache",
+        });
         if (!res.ok) throw new Error(String(res.status));
         const data = (await res.json()) as { servers: McpServer[] };
         if (!cancelled) {

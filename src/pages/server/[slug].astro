@@ -4,6 +4,7 @@ import { ServerDetailPanel } from "@/components/ServerDetailPanel";
 import { ServerPageHeader } from "@/components/ServerPageHeader";
 import { loadCatalogServersSync } from "@/lib/load-catalog-build";
 import type { McpServer } from "@/lib/schema";
+import { publicUrl } from "@/lib/public-path";
 import {
   buildServerJsonLd,
   serverKeywords,
@@ -82,7 +83,9 @@ const modifiedIso = server.updatedAt
       <nav class="mb-4 text-sm text-ink-muted" aria-label="Breadcrumb">
         <ol class="flex flex-wrap items-center gap-2">
           <li>
-            <a href="/" class="font-medium text-accent hover:underline"
+            <a
+              href={publicUrl("/")}
+              class="font-medium text-accent hover:underline"
               >MCP Servers Directory</a
             >
           </li>

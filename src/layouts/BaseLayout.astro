@@ -1,5 +1,6 @@
 ---
 import "@/styles/global.css";
+import { publicUrl } from "@/lib/public-path";
 import { SITE_BRAND } from "@/lib/site-meta";
 
 type Props = {
@@ -61,7 +62,7 @@ const jsonLd = structuredData ?? {
     <meta name="creator" content="khasky" />
     {keywords ? <meta name="keywords" content={keywords} /> : null}
 
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href={publicUrl("favicon.svg")} type="image/svg+xml" />
     <link rel="canonical" href={canonical} />
     <link rel="alternate" hreflang="en" href={canonical} />
     <link rel="alternate" hreflang="x-default" href={canonical} />

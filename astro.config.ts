@@ -10,6 +10,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
   site: "https://khasky.github.io/mcp-servers-directory",
+  /** Project Pages: https://khasky.github.io/mcp-servers-directory/ */
+  base: "/mcp-servers-directory",
   integrations: [
     react(),
     tailwind({ applyBaseStyles: true }),
