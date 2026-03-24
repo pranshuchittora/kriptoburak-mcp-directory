@@ -1,0 +1,44 @@
+---
+/**
+ * Hidden corpus for Pagefind full-text indexing (spec 17.1 / 18.2).
+ * Not intended for humans; linked with noindex.
+ */
+import fs from "node:fs";
+import path from "node:path";
+
+const catalogPath = path.join(process.cwd(), "public/data/catalog.json");
+let blocks: { id: string; text: string }[] = [];
+try {
+  const raw = fs.readFileSync(catalogPath, "utf-8");
+  const data = JSON.parse(raw) as {
+    servers: { id: string; title: string; description: string; tags: string[] }[];
+  };
+  blocks = data.servers.map((s) => ({
+    id: s.id,
+    text: [s.title, s.description, ...(s.tags ?? [])].join(" "),
+  }));
+} catch {
+  blocks = [];
+}
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Search corpus</title>
+  </head>
+  <body data-pagefind-body>
+    <main>
+      {
+        blocks.map((b) => (
+          <article id={b.id}>
+            <p>{b.text}</p>
+          </article>
+        ))
+      }
+    </main>
+  </body>
+</html>

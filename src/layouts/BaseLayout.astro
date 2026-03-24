@@ -1,0 +1,109 @@
+---
+import "@/styles/global.css";
+import { SITE_BRAND } from "@/lib/site-meta";
+
+type Props = {
+  title?: string;
+  description?: string;
+  canonical?: string;
+  /** Absolute URL to preview image (Open Graph / Twitter) */
+  ogImage?: string | null;
+  ogImageAlt?: string;
+  ogType?: "website" | "article";
+  /** e.g. index, follow */
+  robots?: string;
+  keywords?: string;
+  /** JSON-LD object (single @context document or @graph) */
+  structuredData?: Record<string, unknown>;
+};
+
+const {
+  title = `${SITE_BRAND} — browse & install MCP servers`,
+  description = "Discover, compare, and install MCP servers for Cursor, Claude, VS Code, and other MCP-capable clients.",
+  canonical = Astro.url.href,
+  ogImage = null,
+  ogImageAlt,
+  ogType = "website",
+  robots = "index, follow",
+  keywords,
+  structuredData,
+} = Astro.props;
+
+const twCard = ogImage ? "summary_large_image" : "summary";
+const jsonLd = structuredData ?? {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE_BRAND,
+  url: canonical,
+};
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script is:inline>
+      (function () {
+        try {
+          var k = "mcp-theme";
+          var t = localStorage.getItem(k);
+          if (t === "dark") document.documentElement.classList.add("dark");
+          else if (t === "light") document.documentElement.classList.remove("dark");
+          else if (window.matchMedia("(prefers-color-scheme: dark)").matches)
+            document.documentElement.classList.add("dark");
+        } catch (e) {}
+      })();
+    </script>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="generator" content={Astro.generator} />
+    <meta name="robots" content={robots} />
+    <meta name="author" content="khasky" />
+    <meta name="creator" content="khasky" />
+    {keywords ? <meta name="keywords" content={keywords} /> : null}
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href={canonical} />
+    <link rel="alternate" hreflang="en" href={canonical} />
+    <link rel="alternate" hreflang="x-default" href={canonical} />
+
+    <title>{title}</title>
+    <meta name="description" content={description} />
+
+    <meta property="og:site_name" content={SITE_BRAND} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={ogType} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:locale" content="en_US" />
+    {
+      ogImage ? (
+        <>
+          <meta property="og:image" content={ogImage} />
+          <meta property="og:image:alt" content={ogImageAlt ?? title} />
+        </>
+      ) : null
+    }
+
+    <meta name="twitter:card" content={twCard} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    {ogImage ? <meta name="twitter:image" content={ogImage} /> : null}
+
+    <meta
+      name="theme-color"
+      content="#fafafa"
+      media="(prefers-color-scheme: light)"
+    />
+    <meta
+      name="theme-color"
+      content="#0f172a"
+      media="(prefers-color-scheme: dark)"
+    />
+
+    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    <slot name="head" />
+  </head>
+  <body>
+    <slot />
+  </body>
+</html>

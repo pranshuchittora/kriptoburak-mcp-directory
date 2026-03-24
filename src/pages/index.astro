@@ -1,0 +1,39 @@
+---
+import fs from "node:fs";
+import path from "node:path";
+import BaseLayout from "@/layouts/BaseLayout.astro";
+import { DirectoryApp } from "@/components/DirectoryApp";
+import type { McpServer } from "@/lib/schema";
+import { buildHomeJsonLd } from "@/lib/seo";
+import { SITE_BRAND } from "@/lib/site-meta";
+
+const topPath = path.join(process.cwd(), "public/data/top.json");
+let initialTop: McpServer[] = [];
+try {
+  const raw = fs.readFileSync(topPath, "utf-8");
+  initialTop = JSON.parse(raw).servers as McpServer[];
+} catch {
+  initialTop = [];
+}
+
+const siteRoot = (Astro.site?.href ?? Astro.url.origin).replace(/\/$/, "");
+const canonical = `${siteRoot}/`;
+const description =
+  "Discover, compare, and install MCP servers for Cursor, Claude, VS Code, and other MCP-capable clients. Search by name, filter by category, sort by popularity or GitHub stars, and copy install configs.";
+const structuredData = buildHomeJsonLd({
+  siteOrigin: siteRoot,
+  pageUrl: canonical,
+  description,
+});
+---
+
+<BaseLayout
+  title={`${SITE_BRAND} — browse & install MCP servers`}
+  description={description}
+  canonical={canonical}
+  structuredData={structuredData}
+  keywords="MCP, Model Context Protocol, MCP server, MCP servers, Cursor, Claude, VS Code, Windsurf, Cline, Continue, Zed, directory, install, npx, npm, Docker, stdio, remote MCP"
+>
+  <link slot="head" rel="prefetch" href="/data/catalog.json" />
+  <DirectoryApp client:load initialTop={initialTop} />
+</BaseLayout>
