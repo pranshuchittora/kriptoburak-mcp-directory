@@ -2,7 +2,6 @@
   "name": "mcp-directory",
   "type": "module",
   "version": "1.0.0",
-  "packageManager": "pnpm@10.15.0",
   "author": "khasky",
   "homepage": "https://khasky.github.io/mcp-servers-directory/",
   "repository": {
