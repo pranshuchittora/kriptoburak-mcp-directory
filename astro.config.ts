@@ -8,10 +8,13 @@ import { removeAstroAttributes } from "./scripts/remove-astro-attributes";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+/** GitHub Pages project URL uses a subpath; local `astro dev` should live at `/`. */
+const dev = process.argv.includes("dev");
+const siteBase = "/mcp-servers-directory";
+
 export default defineConfig({
   site: "https://khasky.github.io/mcp-servers-directory",
-  /** Project Pages: https://khasky.github.io/mcp-servers-directory/ */
-  base: "/mcp-servers-directory",
+  base: dev ? "/" : siteBase,
   integrations: [
     react(),
     tailwind({ applyBaseStyles: true }),

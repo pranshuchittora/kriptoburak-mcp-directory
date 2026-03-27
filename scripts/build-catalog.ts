@@ -1,5 +1,6 @@
 /**
- * Build-time catalog: read seed JSON, normalize, dedupe, score, validate, emit static JSON.
+ * Build-time catalog: read `data/catalog-source.json`, apply overrides,
+ * optional GitHub star enrichment, validate, emit `public/data/catalog.json` + `top.json`.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -8,17 +9,10 @@ import { z } from "zod";
 import {
   catalogSchema,
   uiCategorySlugSchema,
+  type InstallMethod,
   type McpServer,
-  type UiCategorySlug,
 } from "../src/lib/schema.ts";
-import { resolveCategorySlug } from "../src/lib/categories.ts";
 import { parseGithubRepoUrl } from "../src/lib/github-repo.ts";
-import {
-  computePopularityScore,
-  hashString,
-  logNormalizeStars,
-  syntheticGithubStars,
-} from "../src/lib/score.ts";
 import {
   enrichGithubStarsFromApi,
   enrichGithubStarsFromShields,
@@ -51,18 +45,6 @@ function loadDotEnv(): void {
   }
 }
 
-const seedSchema = z.object({
-  seed_id: z.number(),
-  name: z.string(),
-  repo_url: z.string().url(),
-  source_category: z.string(),
-  normalized_category: z.string(),
-  has_glama_badge: z.boolean(),
-  description: z.string(),
-});
-
-type SeedRow = z.infer<typeof seedSchema>;
-
 const overridesSchema = z.object({
   hiddenSlugs: z.array(z.string()).default([]),
   delistedIds: z.array(z.string()).default([]),
@@ -72,187 +54,123 @@ const overridesSchema = z.object({
   suspiciousIds: z.array(z.string()).default([]),
 });
 
-function stripEmojis(text: string): string {
-  return text
-    .replace(/\p{Extended_Pictographic}/gu, "")
-    .replace(/\uFE0F/g, "")
-    .replace(/\u200d/g, "")
-    .replace(/\s*[-–—]\s*/g, " ")
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
-
-function slugify(name: string): string {
-  const base = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 96);
-  return base || "server";
-}
-
-function normalizeRepoUrl(url: string): string {
-  return url.replace(/\/$/, "").replace(/\.git$/i, "");
-}
-
-function stableId(repoUrl: string): string {
-  const n = normalizeRepoUrl(repoUrl);
-  const h = hashString(n).toString(16).padStart(8, "0");
-  return `gh-${h}`;
-}
-
-function deriveTags(
-  rawCategories: string[],
-  description: string
-): string[] {
-  const tags = new Set<string>();
-  for (const c of rawCategories) {
-    const t = stripEmojis(c).slice(0, 48);
-    if (t) tags.add(t);
+function pickUrlFromLooseRemote(x: Record<string, unknown>): string | null {
+  const args = x.args;
+  if (
+    Array.isArray(args) &&
+    typeof args[0] === "string" &&
+    /^https?:\/\//i.test(args[0])
+  ) {
+    return args[0];
   }
-  const words = description
-    .toLowerCase()
-    .split(/[^a-z0-9+.#]+/)
-    .filter((w) => w.length > 2 && w.length < 24);
-  for (const w of words) {
-    tags.add(w);
-    if (tags.size >= 10) break;
-  }
-  return [...tags].slice(0, 10);
+  const pn = x.packageName;
+  if (typeof pn === "string" && /^https?:\/\//i.test(pn)) return pn;
+  return null;
 }
 
-function buildServer(
-  row: SeedRow,
-  slugAlloc: Map<string, number>,
-  maxSeedId: number
-): McpServer {
-  const repoNorm = normalizeRepoUrl(row.repo_url);
-  const id = stableId(repoNorm);
-  const gh = parseGithubRepoUrl(repoNorm);
-  const baseSlug = slugify(row.name);
-  const n = slugAlloc.get(baseSlug) ?? 0;
-  slugAlloc.set(baseSlug, n + 1);
-  const slug = n === 0 ? baseSlug : `${baseSlug}-${n + 1}`;
+function inferRemoteTransport(url: string): "sse" | "streamable-http" {
+  const u = url.toLowerCase();
+  if (u.includes("/sse")) return "sse";
+  return "streamable-http";
+}
 
-  const title = row.name.trim();
-  let description = stripEmojis(row.description);
-  if (!description) {
-    description = "MCP server from the curated community catalog.";
-  }
-
-  const rawCategories = [
-    stripEmojis(row.source_category),
-    row.normalized_category.trim(),
-  ].filter(Boolean);
-
-  const primaryCategory: UiCategorySlug = resolveCategorySlug(
-    row.normalized_category
-  );
-  const tags = deriveTags(rawCategories, description);
-
-  const rankStars = syntheticGithubStars(repoNorm);
-  const glama = row.has_glama_badge;
-
-  const usageRankProxy = row.seed_id;
-  const maxId = Math.max(maxSeedId, 1);
-  const usageScore = glama
-    ? 0.55 + 0.35 * (1 - (usageRankProxy - 1) / Math.max(1, maxId - 1))
-    : 0.28 + 0.42 * (1 - (usageRankProxy - 1) / Math.max(1, maxId - 1));
-
-  const githubScore = logNormalizeStars(rankStars);
-  const hFresh = hashString(repoNorm + ":fresh");
-  const freshnessScore =
-    0.45 * (hFresh % 1000) / 1000 +
-    0.55 * (1 - (usageRankProxy - 1) / Math.max(1, maxId - 1));
-
-  const isOfficial =
-    gh?.owner.toLowerCase() === "modelcontextprotocol" ||
-    repoNorm.includes("modelcontextprotocol/servers");
-
-  const trustScore = Math.min(
-    1,
-    (glama ? 0.35 : 0.15) +
-      (isOfficial ? 0.45 : 0) +
-      Math.min(0.35, description.length / 450)
-  );
-
-  const installCompletenessScore = gh ? 0.88 : 0.55;
-  const qualityScore = Math.min(
-    1,
-    0.45 * Math.min(1, description.length / 280) +
-      0.35 * (glama ? 1 : 0.4) +
-      0.2 * (title.length > 3 ? 1 : 0.5)
-  );
-
-  const popularityScore = computePopularityScore({
-    usageScore,
-    githubScore,
-    freshnessScore,
-    trustScore,
-    installCompletenessScore,
-    qualityScore,
-  });
-
-  const isoAdded = new Date(
-    Date.UTC(2024, 0, 1) + usageRankProxy * 3600 * 1000
-  ).toISOString();
-  const isoUpdated = new Date(
-    Date.UTC(2025, 0, 15) + (hFresh % 200) * 86400000
-  ).toISOString();
-
-  const npmPackage = gh
-    ? gh.repo
-    : "package-from-readme";
-
-  const installMethods: McpServer["installMethods"] = [
-    {
+/** Map augmented / external catalog shapes onto `InstallMethod`. */
+function normalizeInstallMethod(m: unknown): InstallMethod {
+  if (!m || typeof m !== "object" || !("kind" in m)) {
+    return {
       kind: "npm",
+      packageName: "package-from-readme",
       command: "npx",
-      args: ["-y", npmPackage],
-      packageName: npmPackage,
-    },
-  ];
+      args: ["-y", "package-from-readme"],
+    };
+  }
+  const x = m as Record<string, unknown>;
+  const kind = x.kind;
 
-  const transports: McpServer["transports"] = ["stdio"];
+  if (kind === "uvx") {
+    const args = Array.isArray(x.args)
+      ? x.args.filter((a): a is string => typeof a === "string")
+      : [];
+    if (args.length >= 2) {
+      return { kind: "command", command: "uvx", args };
+    }
+    const pkg =
+      args[0] ||
+      (typeof x.packageName === "string"
+        ? x.packageName
+        : "package-from-readme");
+    return { kind: "python", packageName: pkg, tool: "uvx" };
+  }
 
+  if (kind === "remote") {
+    const urlField = x.url;
+    if (typeof urlField === "string" && /^https?:\/\//i.test(urlField)) {
+      const tr = x.transport;
+      if (tr === "sse" || tr === "streamable-http") {
+        return { kind: "remote", url: urlField, transport: tr };
+      }
+      return {
+        kind: "remote",
+        url: urlField,
+        transport: inferRemoteTransport(urlField),
+      };
+    }
+    const url = pickUrlFromLooseRemote(x);
+    if (url) {
+      return {
+        kind: "remote",
+        url,
+        transport: inferRemoteTransport(url),
+      };
+    }
+  }
+
+  return m as InstallMethod;
+}
+
+function stripNullFields<T extends Record<string, unknown>>(obj: T): T {
+  const out = { ...obj };
+  for (const k of Object.keys(out)) {
+    if (out[k] === null) delete out[k];
+  }
+  return out;
+}
+
+function normalizeRawServer(
+  raw: Record<string, unknown>,
+): Record<string, unknown> {
+  const s = stripNullFields(raw);
+  if (
+    typeof s.popularityScore !== "number" ||
+    Number.isNaN(s.popularityScore)
+  ) {
+    s.popularityScore = 0;
+  }
+  const ims = s.installMethods;
+  if (Array.isArray(ims)) {
+    s.installMethods = ims.map(normalizeInstallMethod);
+  }
+  return s;
+}
+
+function normalizeCatalogJsonLoose(parsed: unknown): unknown {
+  if (!parsed || typeof parsed !== "object") return parsed;
+  const c = parsed as Record<string, unknown>;
+  const servers = c.servers;
+  if (!Array.isArray(servers)) return parsed;
   return {
-    id,
-    slug,
-    canonicalName: title,
-    title,
-    description,
-    repoUrl: repoNorm,
-    websiteUrl: undefined,
-    iconUrl: gh
-      ? `https://opengraph.githubassets.com/1/${gh.owner}/${gh.repo}`
-      : undefined,
-    primaryCategory,
-    rawCategories,
-    tags,
-    transports,
-    installMethods,
-    envVars: [],
-    isVerified: glama || isOfficial,
-    isOfficial,
-    isHealthy: "unknown",
-    isInstallable: true,
-    sourceIds: [`awesome-mcp-seed:${row.seed_id}`],
-    usage30dRank: usageRankProxy,
-    weeklyVisitorsEstimate: Math.max(
-      50,
-      Math.round((hashString(repoNorm + ":vis") % 50000) + rankStars * 2)
+    ...c,
+    servers: servers.map((row) =>
+      row && typeof row === "object"
+        ? normalizeRawServer(row as Record<string, unknown>)
+        : row,
     ),
-    updatedAt: isoUpdated,
-    addedAt: isoAdded,
-    popularityScore,
-    registryUrl: undefined,
-    sourceProvider: "awesome-mcp-servers-seed",
   };
 }
 
 function applyOverrides(
   server: McpServer,
-  ov: z.infer<typeof overridesSchema>
+  ov: z.infer<typeof overridesSchema>,
 ): McpServer | null {
   if (ov.delistedIds.includes(server.id)) return null;
   if (ov.hiddenSlugs.includes(server.slug)) return null;
@@ -275,34 +193,28 @@ function applyOverrides(
 async function main(): Promise<void> {
   loadDotEnv();
 
-  const seedPath = path.join(ROOT, "mcp_seed_catalog_1744.json");
-  const raw = fs.readFileSync(seedPath, "utf8");
-  const rows = z.array(seedSchema).parse(JSON.parse(raw));
+  const sourcePath = path.join(ROOT, "data", "catalog-source.json");
+  if (!fs.existsSync(sourcePath)) {
+    console.error(
+      `[build] Missing ${sourcePath}. Add or restore the catalog source JSON.`,
+    );
+    process.exit(1);
+  }
+
+  const raw = fs.readFileSync(sourcePath, "utf8");
+  const parsed = catalogSchema.parse(
+    normalizeCatalogJsonLoose(JSON.parse(raw)),
+  );
 
   const overridesPath = path.join(ROOT, "config", "overrides.json");
   const overrides = overridesSchema.parse(
     fs.existsSync(overridesPath)
       ? JSON.parse(fs.readFileSync(overridesPath, "utf8"))
-      : {}
+      : {},
   );
 
-  const byRepo = new Map<string, SeedRow>();
-  for (const row of rows) {
-    const key = normalizeRepoUrl(row.repo_url);
-    const prev = byRepo.get(key);
-    if (!prev || row.seed_id < prev.seed_id) {
-      byRepo.set(key, row);
-    }
-  }
-
-  const slugAlloc = new Map<string, number>();
-  const maxSeedId = Math.max(
-    ...[...byRepo.values()].map((r) => r.seed_id),
-    1
-  );
   const servers: McpServer[] = [];
-  for (const row of byRepo.values()) {
-    const s = buildServer(row, slugAlloc, maxSeedId);
+  for (const s of parsed.servers) {
     const applied = applyOverrides(s, overrides);
     if (applied) servers.push(applied);
   }
@@ -311,8 +223,9 @@ async function main(): Promise<void> {
   const skipShields =
     process.env.SKIP_SHIELDS_STARS === "1" ||
     process.env.SKIP_SHIELDS_STARS === "true";
-  const githubTargets = servers.filter((s) => parseGithubRepoUrl(s.repoUrl))
-    .length;
+  const githubTargets = servers.filter((s) =>
+    parseGithubRepoUrl(s.repoUrl),
+  ).length;
 
   if (token) {
     console.log("[build] Fetching GitHub star counts via GitHub API (token)…");
@@ -320,13 +233,13 @@ async function main(): Promise<void> {
     console.log("[build] GitHub API star enrichment finished.");
   } else if (!skipShields) {
     console.log(
-      `[build] No GITHUB_TOKEN — fetching stars via Shields.io (${githubTargets} repos, batched parallel)…`
+      `[build] No GITHUB_TOKEN — fetching stars via Shields.io (${githubTargets} repos, batched parallel)…`,
     );
     await enrichGithubStarsFromShields(servers);
     console.log("[build] Shields.io star enrichment finished.");
   } else {
     console.warn(
-      "[build] SKIP_SHIELDS_STARS set and no token — githubStars omitted; UI will fetch client-side."
+      "[build] SKIP_SHIELDS_STARS set and no token — githubStars left as in source (if any); UI may fetch client-side.",
     );
   }
 
@@ -359,18 +272,14 @@ async function main(): Promise<void> {
   fs.writeFileSync(
     path.join(outDir, "catalog.json"),
     JSON.stringify(catalog),
-    "utf8"
+    "utf8",
   );
 
   const top = { generatedAt, servers: catalog.servers.slice(0, 48) };
-  fs.writeFileSync(
-    path.join(outDir, "top.json"),
-    JSON.stringify(top),
-    "utf8"
-  );
+  fs.writeFileSync(path.join(outDir, "top.json"), JSON.stringify(top), "utf8");
 
   console.log(
-    `Emitted catalog.json + top.json (${catalog.servers.length} servers) to public/data/`
+    `Emitted catalog.json + top.json (${catalog.servers.length} servers) to public/data/`,
   );
 }
 
