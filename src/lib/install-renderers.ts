@@ -1,37 +1,39 @@
 import type { InstallMethod, McpServer } from "./schema";
 
-export type ConfigVariant = "generic" | "cursor" | "claude" | "cli";
+export type ConfigVariant =
+  | "cursor"
+  | "windsurf"
+  | "vscode"
+  | "claude"
+  | "qcli"
+  | "cli";
 
 function safeKey(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 48) || "mcp-server";
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 48) || "mcp-server"
+  );
 }
 
 function primaryInstall(m: InstallMethod | undefined): InstallMethod | null {
   return m ?? null;
 }
 
-/** Generic MCP JSON (stdio npm). */
-export function renderGenericMcpJson(server: McpServer): string {
+/** Inner map: one entry per server name → MCP server config. */
+function buildMcpServerEntries(server: McpServer): Record<string, unknown> {
   const key = safeKey(server.title);
   const method = primaryInstall(server.installMethods[0]);
   if (!method) {
-    return JSON.stringify(
-      {
-        mcpServers: {
-          [key]: {
-            command: "npx",
-            args: ["-y", "package-from-readme"],
-            env: {},
-          },
-        },
+    return {
+      [key]: {
+        command: "npx",
+        args: ["-y", "package-from-readme"],
+        env: {},
       },
-      null,
-      2
-    );
+    };
   }
   if (method.kind === "npm") {
     const args = method.args ?? ["-y", method.packageName];
@@ -39,51 +41,38 @@ export function renderGenericMcpJson(server: McpServer): string {
     for (const e of server.envVars) {
       env[e.name] = e.required ? `YOUR_${e.name}` : "";
     }
-    return JSON.stringify(
-      {
-        mcpServers: {
-          [key]: {
-            command: method.command ?? "npx",
-            args,
-            ...(Object.keys(env).length ? { env } : {}),
-          },
-        },
+    return {
+      [key]: {
+        command: method.command ?? "npx",
+        args,
+        ...(Object.keys(env).length ? { env } : {}),
       },
-      null,
-      2
-    );
+    };
   }
   if (method.kind === "python") {
-    const cmd = method.tool === "pipx" ? "pipx" : method.tool === "uvx" ? "uvx" : "python";
+    const cmd =
+      method.tool === "pipx"
+        ? "pipx"
+        : method.tool === "uvx"
+          ? "uvx"
+          : "python";
     const args =
       method.tool === "pipx"
         ? ["run", method.packageName]
         : method.tool === "uvx"
           ? [method.packageName]
           : ["-m", method.packageName];
-    return JSON.stringify(
-      {
-        mcpServers: {
-          [key]: { command: cmd, args },
-        },
-      },
-      null,
-      2
-    );
+    return {
+      [key]: { command: cmd, args },
+    };
   }
   if (method.kind === "docker") {
-    return JSON.stringify(
-      {
-        mcpServers: {
-          [key]: {
-            command: "docker",
-            args: ["run", "--rm", "-i", method.image, ...(method.args ?? [])],
-          },
-        },
+    return {
+      [key]: {
+        command: "docker",
+        args: ["run", "--rm", "-i", method.image, ...(method.args ?? [])],
       },
-      null,
-      2
-    );
+    };
   }
   if (method.kind === "remote") {
     const headers: Record<string, string> = {};
@@ -93,44 +82,32 @@ export function renderGenericMcpJson(server: McpServer): string {
         break;
       }
     }
-    return JSON.stringify(
-      {
-        mcpServers: {
-          [key]: {
-            url: method.url,
-            ...(method.transport === "sse"
-              ? { transport: { type: "sse" as const } }
-              : {}),
-            ...(Object.keys(headers).length ? { headers } : {}),
-          },
-        },
+    return {
+      [key]: {
+        url: method.url,
+        ...(method.transport === "sse"
+          ? { transport: { type: "sse" as const } }
+          : {}),
+        ...(Object.keys(headers).length ? { headers } : {}),
       },
-      null,
-      2
-    );
+    };
   }
-  return JSON.stringify(
-    {
-      mcpServers: {
-        [key]: {
-          command: method.command,
-          args: method.args,
-        },
-      },
+  return {
+    [key]: {
+      command: method.command,
+      args: method.args,
     },
-    null,
-    2
-  );
+  };
 }
 
-/** Cursor `mcp.json` style (same shape as generic for local stdio). */
-export function renderCursorConfig(server: McpServer): string {
-  return renderGenericMcpJson(server);
+/** MCP JSON with top-level `mcpServers` (Cursor, Windsurf, Claude Desktop, Q CLI, …). */
+export function renderGenericMcpJson(server: McpServer): string {
+  return JSON.stringify({ mcpServers: buildMcpServerEntries(server) }, null, 2);
 }
 
-/** Claude Desktop config path uses same JSON shape under `mcpServers`. */
-export function renderClaudeDesktopConfig(server: McpServer): string {
-  return renderGenericMcpJson(server);
+/** VS Code `.vscode/mcp.json` uses top-level `servers`. */
+export function renderVsCodeConfig(server: McpServer): string {
+  return JSON.stringify({ servers: buildMcpServerEntries(server) }, null, 2);
 }
 
 export function renderCliSnippet(server: McpServer): string {
@@ -158,12 +135,16 @@ export function renderCliSnippet(server: McpServer): string {
 
 export function configLabel(v: ConfigVariant): string {
   switch (v) {
-    case "generic":
-      return "MCP JSON";
     case "cursor":
       return "Cursor";
+    case "windsurf":
+      return "Windsurf";
+    case "vscode":
+      return "VS Code";
     case "claude":
       return "Claude Desktop";
+    case "qcli":
+      return "Q CLI";
     case "cli":
       return "Command line";
   }
