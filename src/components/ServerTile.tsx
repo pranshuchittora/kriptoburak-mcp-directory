@@ -52,11 +52,6 @@ export function ServerTile({ server, onOpen, onStarsResolved }: Props) {
         </span>
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs text-ink-muted">
-        {server.isVerified && (
-          <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-medium text-emerald-900 dark:bg-emerald-900/50 dark:text-emerald-100">
-            Verified
-          </span>
-        )}
         <RepoStars
           serverId={server.id}
           repoUrl={server.repoUrl}

@@ -2,11 +2,110 @@ import type { InstallMethod, McpServer } from "./schema";
 
 export type ConfigVariant =
   | "cursor"
-  | "windsurf"
   | "vscode"
   | "claude"
-  | "qcli"
+  | "claudeCode"
+  | "windsurf"
   | "cli";
+
+/** https://docs.anthropic.com/en/docs/claude-code/mcp */
+export const CLAUDE_CODE_MCP_DOCS =
+  "https://docs.anthropic.com/en/docs/claude-code/mcp";
+
+/** https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop */
+export const CLAUDE_DESKTOP_MCP_HELP =
+  "https://support.claude.com/en/articles/10949351-getting-started-with-local-mcp-servers-on-claude-desktop";
+
+function shellToken(s: string): string {
+  if (/^[a-zA-Z0-9@./:_+-]+$/.test(s)) return s;
+  return `"${s.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+function claudeCodeEnvFlags(server: McpServer): string {
+  const flags = server.envVars
+    .filter((e) => e.required)
+    .map((e) => `--env ${e.name}=YOUR_${e.name}`);
+  return flags.length ? `${flags.join(" ")} ` : "";
+}
+
+/**
+ * Claude Code CLI (`claude mcp add`). Different product from Claude Desktop:
+ * config lives in ~/.claude.json or project `.mcp.json`, not claude_desktop_config.json.
+ */
+export function renderClaudeCodeMcpAdd(server: McpServer): string {
+  const key = safeKey(server.title);
+  const method = primaryInstall(server.installMethods[0]);
+  const envPre = claudeCodeEnvFlags(server);
+  const docLine = `\n# ${CLAUDE_CODE_MCP_DOCS}`;
+
+  if (!method) {
+    return (
+      `claude mcp add --transport stdio ${envPre}${key} -- npx -y package-from-readme` +
+      `\n# Verify the package name in the repository README.${docLine}`
+    );
+  }
+
+  if (method.kind === "remote") {
+    const transport = method.transport === "sse" ? "sse" : "http";
+    const urlTok = shellToken(method.url);
+    const wantsBearer = server.envVars.some((e) =>
+      /token|key|auth|bearer/i.test(e.name),
+    );
+    if (wantsBearer) {
+      return (
+        `claude mcp add --transport ${transport} --header "Authorization: Bearer YOUR_TOKEN" ${key} ${urlTok}` +
+        docLine
+      );
+    }
+    return `claude mcp add --transport ${transport} ${key} ${urlTok}${docLine}`;
+  }
+
+  if (method.kind === "npm") {
+    const cmd = method.command ?? "npx";
+    const args = method.args ?? ["-y", method.packageName];
+    const tail = [cmd, ...args].map(shellToken).join(" ");
+    const win = `\n# Native Windows (not WSL), if npx fails: claude mcp add --transport stdio ${envPre}${key} -- cmd /c ${tail}`;
+    return (
+      `claude mcp add --transport stdio ${envPre}${key} -- ${tail}` +
+      win +
+      docLine
+    );
+  }
+
+  if (method.kind === "python") {
+    const cmd =
+      method.tool === "pipx"
+        ? "pipx"
+        : method.tool === "uvx"
+          ? "uvx"
+          : "python";
+    const args =
+      method.tool === "pipx"
+        ? ["run", method.packageName]
+        : method.tool === "uvx"
+          ? [method.packageName]
+          : ["-m", method.packageName];
+    const tail = [cmd, ...args].map(shellToken).join(" ");
+    return `claude mcp add --transport stdio ${envPre}${key} -- ${tail}${docLine}`;
+  }
+
+  if (method.kind === "docker") {
+    const tail = [
+      "docker",
+      "run",
+      "--rm",
+      "-i",
+      method.image,
+      ...(method.args ?? []),
+    ]
+      .map(shellToken)
+      .join(" ");
+    return `claude mcp add --transport stdio ${envPre}${key} -- ${tail}${docLine}`;
+  }
+
+  const tail = [method.command, ...method.args].map(shellToken).join(" ");
+  return `claude mcp add --transport stdio ${envPre}${key} -- ${tail}${docLine}`;
+}
 
 function safeKey(name: string): string {
   return (
@@ -100,7 +199,21 @@ function buildMcpServerEntries(server: McpServer): Record<string, unknown> {
   };
 }
 
-/** MCP JSON with top-level `mcpServers` (Cursor, Windsurf, Claude Desktop, Q CLI, …). */
+/**
+ * Single-server transport config for Cursor MCP install deeplinks (`name` query +
+ * base64 `config`). Matches the object shape under `mcpServers.<name>` in
+ * `mcp.json`. See https://cursor.com/docs/context/mcp/install-links
+ */
+export function getCursorInstallMcpConfigPayload(server: McpServer): {
+  name: string;
+  config: Record<string, unknown>;
+} {
+  const entries = buildMcpServerEntries(server);
+  const name = safeKey(server.title);
+  return { name, config: entries[name] as Record<string, unknown> };
+}
+
+/** MCP JSON with top-level `mcpServers` (Cursor, Windsurf, Claude Desktop, …). */
 export function renderGenericMcpJson(server: McpServer): string {
   return JSON.stringify({ mcpServers: buildMcpServerEntries(server) }, null, 2);
 }
@@ -137,14 +250,14 @@ export function configLabel(v: ConfigVariant): string {
   switch (v) {
     case "cursor":
       return "Cursor";
-    case "windsurf":
-      return "Windsurf";
     case "vscode":
       return "VS Code";
     case "claude":
       return "Claude Desktop";
-    case "qcli":
-      return "Q CLI";
+    case "claudeCode":
+      return "Claude Code";
+    case "windsurf":
+      return "Windsurf";
     case "cli":
       return "Command line";
   }

@@ -1,8 +1,12 @@
 import { useId, useState, type ReactNode } from "react";
 import type { McpServer } from "@/lib/schema";
+import { buildCursorInstallMcpUrl } from "@/lib/cursor-install-link";
 import {
+  CLAUDE_CODE_MCP_DOCS,
+  CLAUDE_DESKTOP_MCP_HELP,
   configLabel,
   renderCliSnippet,
+  renderClaudeCodeMcpAdd,
   renderGenericMcpJson,
   renderVsCodeConfig,
   type ConfigVariant,
@@ -14,10 +18,10 @@ type Props = {
 
 const VARIANTS: ConfigVariant[] = [
   "cursor",
-  "windsurf",
   "vscode",
   "claude",
-  "qcli",
+  "claudeCode",
+  "windsurf",
   "cli",
 ];
 
@@ -35,6 +39,20 @@ function PathLine({ label, children }: { label: string; children: ReactNode }) {
       <span className="shrink-0 text-ink-muted">{label}</span>
       <span className="min-w-0">{children}</span>
     </div>
+  );
+}
+
+function CursorInstallButton({ server }: { server: McpServer }) {
+  const href = buildCursorInstallMcpUrl(server, "https");
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-zinc-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface sm:w-auto dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white dark:focus-visible:ring-offset-zinc-950"
+    >
+      Add to Cursor
+    </a>
   );
 }
 
@@ -141,29 +159,39 @@ function ConfigPathHint({ variant }: { variant: ConfigVariant }) {
     );
   }
 
-  if (variant === "qcli") {
+  if (variant === "claudeCode") {
     return (
       <div
         className="rounded-lg border border-border bg-surface-muted/80 p-3 text-xs leading-relaxed text-ink"
         role="region"
-        aria-label="Amazon Q CLI config paths"
+        aria-label="Claude Code MCP"
       >
-        <p className="font-medium text-ink">Where to put this</p>
-        {mcpKeyNote}
-        <div className="mt-2 space-y-1">
-          <p className="font-medium text-ink">Global</p>
-          <PathLine label="Linux / macOS">
-            <PathCode>~/.aws/amazonq/mcp.json</PathCode>
-          </PathLine>
-          <PathLine label="Windows">
-            <PathCode>%USERPROFILE%\.aws\amazonq\mcp.json</PathCode>
-          </PathLine>
-        </div>
+        <p className="font-medium text-ink">Claude Code (CLI)</p>
+        <p className="mt-1 text-ink-muted">
+          This is the <span className="text-ink">terminal / IDE</span> product (
+          <PathCode>claude</PathCode> command), not Claude Desktop. MCP servers
+          are stored in <PathCode>~/.claude.json</PathCode> (local or user
+          scope) or in the project file <PathCode>.mcp.json</PathCode> when
+          using <PathCode>--scope project</PathCode>. Flags like{" "}
+          <PathCode>--transport</PathCode> and <PathCode>--env</PathCode> go
+          before the server name; <PathCode>--</PathCode> starts the launch
+          command.
+        </p>
+        <p className="mt-2">
+          <a
+            href={CLAUDE_CODE_MCP_DOCS}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-medium text-accent underline-offset-2 hover:underline"
+          >
+            Anthropic: Connect Claude Code to tools via MCP
+          </a>
+        </p>
       </div>
     );
   }
 
-  /* claude */
+  /* Claude Desktop */
   return (
     <div
       className="rounded-lg border border-border bg-surface-muted/80 p-3 text-xs leading-relaxed text-ink"
@@ -186,6 +214,18 @@ function ConfigPathHint({ variant }: { variant: ConfigVariant }) {
           <PathCode>~/.config/Claude/claude_desktop_config.json</PathCode>
         </PathLine>
       </div>
+      <p className="mt-2 text-ink-muted">
+        Official guide (extensions and manual MCP):{" "}
+        <a
+          href={CLAUDE_DESKTOP_MCP_HELP}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-accent underline-offset-2 hover:underline"
+        >
+          Claude Help Center
+        </a>
+        .
+      </p>
     </div>
   );
 }
@@ -199,6 +239,8 @@ export function InstallTabs({ server }: Props) {
     switch (variant) {
       case "vscode":
         return renderVsCodeConfig(server);
+      case "claudeCode":
+        return renderClaudeCodeMcpAdd(server);
       case "cli":
         return renderCliSnippet(server);
       default:
@@ -249,6 +291,7 @@ export function InstallTabs({ server }: Props) {
         aria-labelledby={`${panelId}-tab-${variant}`}
         className="space-y-2"
       >
+        {variant === "cursor" ? <CursorInstallButton server={server} /> : null}
         <ConfigPathHint variant={variant} />
         <div className="relative">
           <pre className="max-h-[min(50vh,420px)] overflow-auto rounded-lg border border-border bg-zinc-950 p-4 text-xs leading-relaxed text-zinc-100 dark:bg-zinc-950">

@@ -6,29 +6,6 @@ import { InstallTabs } from "./InstallTabs";
 import { RepoStars } from "./RepoStars";
 import { ServerIconFrame } from "./ServerIconFrame";
 
-function TransportBadges({
-  transports,
-}: {
-  transports: McpServer["transports"];
-}) {
-  return (
-    <span className="flex flex-wrap gap-1">
-      {transports.map((t) => (
-        <span
-          key={t}
-          className="rounded border border-border bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted"
-        >
-          {t === "sse"
-            ? "Legacy SSE"
-            : t === "streamable-http"
-              ? "streamable-http"
-              : t}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 export type ServerDetailVariant = "modal" | "page";
 
 export type ServerDetailPanelProps = {
@@ -53,9 +30,7 @@ export function ServerDetailPanel({
       : "flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-xl";
 
   const bodyClass =
-    variant === "modal"
-      ? "min-h-0 flex-1 overflow-y-auto p-5"
-      : "p-5 sm:p-6";
+    variant === "modal" ? "min-h-0 flex-1 overflow-y-auto p-5" : "p-5 sm:p-6";
 
   const TitleTag = variant === "page" ? "h1" : "h2";
   const titleClass =
@@ -87,12 +62,13 @@ export function ServerDetailPanel({
                   Official
                 </span>
               )}
-              <TransportBadges transports={server.transports} />
             </div>
           </div>
         </div>
         {headerActions ? (
-          <div className="flex shrink-0 items-center gap-2">{headerActions}</div>
+          <div className="flex shrink-0 items-center gap-2">
+            {headerActions}
+          </div>
         ) : null}
       </div>
 
@@ -101,7 +77,9 @@ export function ServerDetailPanel({
           <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-muted">
             Summary
           </h3>
-          <p className="text-sm leading-relaxed text-ink">{server.description}</p>
+          <p className="text-sm leading-relaxed text-ink">
+            {server.description}
+          </p>
         </section>
 
         <section className="mb-6">
@@ -229,20 +207,6 @@ export function ServerDetailPanel({
                 </dd>
               </div>
             )}
-            <div>
-              <dt className="text-ink-muted">Last updated</dt>
-              <dd className="font-medium text-ink">
-                {server.updatedAt
-                  ? new Date(server.updatedAt).toLocaleDateString()
-                  : "Unknown"}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-ink-muted">Verification</dt>
-              <dd className="font-medium text-ink">
-                {server.isVerified ? "Verified signal" : "Unverified"}
-              </dd>
-            </div>
             <div className="sm:col-span-2">
               <dt className="text-ink-muted">Tags</dt>
               <dd className="flex flex-wrap gap-1 pt-1">
