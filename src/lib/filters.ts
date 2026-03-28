@@ -1,30 +1,34 @@
 import type { McpServer } from "./schema";
 import type { UiCategorySlug } from "./schema";
 import Fuse from "fuse.js";
-import { syntheticGithubStars } from "./score";
-
-/** Sort key when real GitHub stars are not in the catalog JSON yet. */
-export function starsForSort(s: McpServer): number {
-  if (typeof s.githubStars === "number") return s.githubStars;
-  if (s.repoUrl) return syntheticGithubStars(s.repoUrl);
-  return 0;
-}
 
 export type LiveGithubStars = Record<string, number | "missing">;
 
 /**
- * Descending GitHub star sort: live/cached API values, then catalog, then synthetic proxy; missing repos last.
+ * Descending GitHub star sort: known counts first (live/cache/catalog), then 404/missing,
+ * then items still loading or rate-limited (no known count — avoids synthetic fake stars).
  */
-/** Repos confirmed 404 / removed — sort after every real count (avoid NaN from -Infinity - -Infinity). */
+/** Repos confirmed 404 / removed — after all real star counts. */
 const STARS_SORT_MISSING = -1;
+/** No star count yet (fetch pending, 403/429, or not in catalog) — last. */
+const STARS_SORT_UNKNOWN = -2;
 
-export function createStarSortKey(live: LiveGithubStars): (s: McpServer) => number {
+/** Sort key when only catalog fields exist (no live map). */
+export function starsForSort(s: McpServer): number {
+  if (typeof s.githubStars === "number") return s.githubStars;
+  if (s.repoUrl) return STARS_SORT_UNKNOWN;
+  return STARS_SORT_MISSING;
+}
+
+export function createStarSortKey(
+  live: LiveGithubStars,
+): (s: McpServer) => number {
   return (s: McpServer) => {
     const L = live[s.id];
     if (L === "missing") return STARS_SORT_MISSING;
     if (typeof L === "number") return L;
     if (typeof s.githubStars === "number") return s.githubStars;
-    if (s.repoUrl) return syntheticGithubStars(s.repoUrl);
+    if (s.repoUrl) return STARS_SORT_UNKNOWN;
     return STARS_SORT_MISSING;
   };
 }
@@ -56,13 +60,11 @@ export type SortMode =
 export function sortServers(
   list: McpServer[],
   mode: SortMode,
-  options?: SortServersOptions
+  options?: SortServersOptions,
 ): McpServer[] {
   /** Hide broken listings from default Popular ordering (spec 25.2). */
   const filtered =
-    mode === "popular"
-      ? list.filter((s) => s.isHealthy !== "broken")
-      : list;
+    mode === "popular" ? list.filter((s) => s.isHealthy !== "broken") : list;
 
   const copy = [...filtered];
   switch (mode) {
@@ -99,7 +101,7 @@ export function sortServers(
       break;
     case "az":
       copy.sort((a, b) =>
-        a.title.localeCompare(b.title, undefined, { sensitivity: "base" })
+        a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
       );
       break;
     default:
@@ -160,7 +162,7 @@ function compareVerified(a: McpServer, b: McpServer): number {
 
 export function filterByCategory(
   list: McpServer[],
-  category: UiCategorySlug | "all"
+  category: UiCategorySlug | "all",
 ): McpServer[] {
   if (category === "all") return list;
   return list.filter((s) => s.primaryCategory === category);
@@ -219,7 +221,7 @@ export function createFuseIndex(servers: McpServer[]): Fuse<McpServer> {
 export function searchServers(
   query: string,
   servers: McpServer[],
-  fuse: Fuse<McpServer>
+  fuse: Fuse<McpServer>,
 ): McpServer[] {
   const q = query.trim();
   if (!q) return servers;
