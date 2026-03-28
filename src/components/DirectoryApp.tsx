@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { McpServer } from "@/lib/schema";
 import type { UiCategorySlug } from "@/lib/schema";
 import {
@@ -42,7 +36,11 @@ type Props = {
   initialTop: McpServer[];
 };
 
-type CategoryRow = { slug: UiCategorySlug | "all"; label: string; count: number };
+type CategoryRow = {
+  slug: UiCategorySlug | "all";
+  label: string;
+  count: number;
+};
 
 export function DirectoryApp({ initialTop }: Props) {
   const [catalog, setCatalog] = useState<McpServer[] | null>(null);
@@ -55,7 +53,7 @@ export function DirectoryApp({ initialTop }: Props) {
   const [modalSlug, setModalSlug] = useState<string | null>(null);
   const [urlReady, setUrlReady] = useState(false);
   const [liveStarsOverride, setLiveStarsOverride] = useState<LiveGithubStars>(
-    () => ({})
+    () => ({}),
   );
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -65,7 +63,10 @@ export function DirectoryApp({ initialTop }: Props) {
   }, [catalog, initialTop]);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setQDebounced(qInput), SEARCH_DEBOUNCE_MS);
+    const t = window.setTimeout(
+      () => setQDebounced(qInput),
+      SEARCH_DEBOUNCE_MS,
+    );
     return () => window.clearTimeout(t);
   }, [qInput]);
 
@@ -103,7 +104,9 @@ export function DirectoryApp({ initialTop }: Props) {
         }
       } catch {
         if (!cancelled) {
-          setLoadError("Could not load full catalog. Showing featured set only.");
+          setLoadError(
+            "Could not load full catalog. Showing featured set only.",
+          );
         }
       }
     })();
@@ -152,7 +155,7 @@ export function DirectoryApp({ initialTop }: Props) {
 
   const starSortKeyFn = useMemo(
     () => createStarSortKey(mergedLiveStars),
-    [mergedLiveStars]
+    [mergedLiveStars],
   );
 
   const onStarsResolved = useCallback(
@@ -162,17 +165,17 @@ export function DirectoryApp({ initialTop }: Props) {
         return { ...prev, [serverId]: value };
       });
     },
-    []
+    [],
   );
 
   const searched = useMemo(
     () => searchServers(qDebounced, baseList, fuse),
-    [baseList, fuse, qDebounced]
+    [baseList, fuse, qDebounced],
   );
 
   const catFiltered = useMemo(
     () => filterByCategory(searched, category),
-    [searched, category]
+    [searched, category],
   );
 
   const filtered = useMemo(() => {
@@ -234,7 +237,7 @@ export function DirectoryApp({ initialTop }: Props) {
 
   const visibleList = useMemo(
     () => filtered.slice(0, visible),
-    [filtered, visible]
+    [filtered, visible],
   );
 
   const modalServer = useMemo(() => {
@@ -349,7 +352,9 @@ export function DirectoryApp({ initialTop }: Props) {
 
       <p className="mb-3 text-xs text-ink-muted">
         Default order uses a{" "}
-        <strong className="font-medium text-ink">composite popularity score</strong>{" "}
+        <strong className="font-medium text-ink">
+          composite popularity score
+        </strong>{" "}
         (not an objective ranking of every MCP server worldwide).
       </p>
 
@@ -374,7 +379,9 @@ export function DirectoryApp({ initialTop }: Props) {
               }}
             >
               {c.slug === "all" ? "All" : c.label.split("&")[0].trim()}
-              <span className="ml-1.5 tabular-nums opacity-80">({c.count})</span>
+              <span className="ml-1.5 tabular-nums opacity-80">
+                ({c.count})
+              </span>
             </button>
           ))}
         </div>
@@ -384,18 +391,8 @@ export function DirectoryApp({ initialTop }: Props) {
         <p className="text-sm text-ink-muted">
           <span className="font-semibold text-ink">{filtered.length}</span>{" "}
           result{filtered.length === 1 ? "" : "s"}
-          {qDebounced && (
-            <span>
-              {" "}
-              for &quot;{qDebounced}&quot;
-            </span>
-          )}
-          {category !== "all" && (
-            <span>
-              {" "}
-              in {categoryLabel(category)}
-            </span>
-          )}
+          {qDebounced && <span> for &quot;{qDebounced}&quot;</span>}
+          {category !== "all" && <span> in {categoryLabel(category)}</span>}
         </p>
         <button
           type="button"
@@ -440,6 +437,7 @@ export function DirectoryApp({ initialTop }: Props) {
                 server={s}
                 onOpen={openModal}
                 onStarsResolved={onStarsResolved}
+                listSort={sort}
               />
             ))}
           </div>

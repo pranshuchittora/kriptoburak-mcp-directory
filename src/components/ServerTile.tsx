@@ -1,4 +1,5 @@
 import type { McpServer } from "@/lib/schema";
+import type { SortMode } from "@/lib/filters";
 import { publicUrl } from "@/lib/public-path";
 import { categoryLabel } from "@/lib/categories";
 import { ServerIconFrame } from "./ServerIconFrame";
@@ -8,9 +9,29 @@ type Props = {
   server: McpServer;
   onOpen: (slug: string) => void;
   onStarsResolved?: (serverId: string, value: number | "missing") => void;
+  /** When `trending`, show traffic / 30d rank hints for this sort order */
+  listSort?: SortMode;
 };
 
-export function ServerTile({ server, onOpen, onStarsResolved }: Props) {
+function formatCompactCount(n: number): string {
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 10_000) return `${Math.round(n / 1000)}k`;
+  if (n >= 1000) return `${(n / 1000).toFixed(1)}k`;
+  return String(Math.round(n));
+}
+
+export function ServerTile({
+  server,
+  onOpen,
+  onStarsResolved,
+  listSort,
+}: Props) {
+  const trendingActive = listSort === "trending";
+  const hasVisitorEst =
+    typeof server.weeklyVisitorsEstimate === "number" &&
+    server.weeklyVisitorsEstimate > 0;
+  const has30dRank = typeof server.usage30dRank === "number";
+
   return (
     <a
       href={publicUrl(`server/${server.slug}`)}
@@ -50,7 +71,32 @@ export function ServerTile({ server, onOpen, onStarsResolved }: Props) {
         <span className="inline-flex max-w-full truncate rounded-full bg-surface-muted px-2 py-0.5 text-xs font-medium text-ink-muted">
           {categoryLabel(server.primaryCategory)}
         </span>
+        {server.isVerified && (
+          <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-100">
+            Verified
+          </span>
+        )}
+        {server.isOfficial && (
+          <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-900 dark:bg-blue-900/40 dark:text-blue-100">
+            Official
+          </span>
+        )}
       </div>
+      {trendingActive && (
+        <p
+          className="mb-3 text-xs text-ink-muted"
+          title="Trending sort: estimated weekly visitors, then 30-day usage rank (lower # = more usage)"
+        >
+          {[
+            hasVisitorEst
+              ? `~${formatCompactCount(server.weeklyVisitorsEstimate!)} visits/wk`
+              : null,
+            has30dRank ? `30d rank #${server.usage30dRank}` : null,
+          ]
+            .filter(Boolean)
+            .join(" ") || "No traffic estimate"}
+        </p>
+      )}
       <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs text-ink-muted">
         <RepoStars
           serverId={server.id}
