@@ -16,6 +16,7 @@ const SORT_SET = new Set<SortMode>([
   "stars",
   "verified",
   "az",
+  "za",
 ]);
 
 export function parseSort(raw: string | null): SortMode {

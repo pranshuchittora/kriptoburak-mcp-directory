@@ -1,6 +1,6 @@
 # MCP Servers Directory
 
-Static directory for discovering and installing MCP servers.
+Pick an MCP server that fits your workflow. Copy the config. Get back to building.
 
 ## Development
 

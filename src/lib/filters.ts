@@ -55,7 +55,8 @@ export type SortMode =
   | "newest"
   | "stars"
   | "verified"
-  | "az";
+  | "az"
+  | "za";
 
 export function sortServers(
   list: McpServer[],
@@ -102,6 +103,11 @@ export function sortServers(
     case "az":
       copy.sort((a, b) =>
         a.title.localeCompare(b.title, undefined, { sensitivity: "base" }),
+      );
+      break;
+    case "za":
+      copy.sort((a, b) =>
+        b.title.localeCompare(a.title, undefined, { sensitivity: "base" }),
       );
       break;
     default:

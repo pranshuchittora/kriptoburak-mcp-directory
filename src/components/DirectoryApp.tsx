@@ -345,6 +345,7 @@ export function DirectoryApp({ initialTop }: Props) {
             <option value="stars">GitHub Stars</option>
             <option value="verified">Verified First</option>
             <option value="az">A–Z</option>
+            <option value="za">Z–A</option>
           </select>
           <ThemeToggle />
         </div>
