@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-03-24T02:05:51.743645Z",
-  "totalCount": 1822,
+  "totalCount": 1823,
   "servers": [
     {
       "id": "gh-6d72a081",
@@ -99652,6 +99652,57 @@
       "addedAt": null,
       "popularityScore": null,
       "sourceProvider": "curated-web-augmentation"
+    },
+    {
+      "id": "gh-3824bdc4",
+      "slug": "vostride-agent-qa",
+      "canonicalName": "vostride/agent-qa",
+      "title": "Agent QA",
+      "description": "Local MCP server for authoring, validating, running, and triaging natural-language web and mobile QA tests through Agent QA.",
+      "repoUrl": "https://github.com/vostride/agent-qa",
+      "iconUrl": "https://opengraph.githubassets.com/1/vostride/agent-qa",
+      "primaryCategory": "developer-coding",
+      "rawCategories": [
+        "Testing & QA",
+        "Developer & Coding"
+      ],
+      "tags": [
+        "testing",
+        "qa",
+        "browser",
+        "mobile",
+        "automation",
+        "mcp"
+      ],
+      "transports": [
+        "stdio"
+      ],
+      "installMethods": [
+        {
+          "kind": "npm",
+          "packageName": "agent-qa",
+          "command": "npx",
+          "args": [
+            "-y",
+            "agent-qa",
+            "mcp"
+          ]
+        }
+      ],
+      "envVars": [],
+      "isVerified": false,
+      "isOfficial": true,
+      "isHealthy": "unknown",
+      "isInstallable": true,
+      "sourceIds": [
+        "direct-submission:vostride/agent-qa"
+      ],
+      "githubStars": 845,
+      "githubForks": 13,
+      "updatedAt": "2026-08-03T18:44:59Z",
+      "addedAt": "2026-05-07T20:17:57Z",
+      "popularityScore": 0,
+      "sourceProvider": "direct-submission"
     }
   ]
 }
